@@ -1,0 +1,9 @@
+import { useState } from "react";
+import { StyleSheet,View } from "react-native";
+import { Button,Snackbar,Text,TextInput,useTheme } from "react-native-paper";
+import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import { useAuthStore } from "@/stores/authStore";
+
+export default function Auth(){const theme=useTheme();const login=useAuthStore(s=>s.login);const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [register,setRegister]=useState(false);const [error,setError]=useState("");async function submit(){try{await login(email,password,register);const onboarded=await SecureStore.getItemAsync("onboarding_complete");router.replace(onboarded?"/":"/onboarding")}catch(caught:any){setError(caught.response?.data?.detail??"Unable to sign in")}}return <View style={[styles.page,{backgroundColor:theme.colors.background}]}><Text variant="headlineLarge">VoiceLedger</Text><Text variant="titleMedium">{register?"Create your account":"Welcome back"}</Text><TextInput label="Email" accessibilityLabel="Email address" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail}/><TextInput label="Password" accessibilityLabel="Password" secureTextEntry value={password} onChangeText={setPassword}/><Button accessibilityRole="button" accessibilityLabel={register?"Register":"Log in"} contentStyle={styles.touch} mode="contained" disabled={!email.trim()||password.length<8} onPress={submit}>{register?"Register":"Log in"}</Button><Button accessibilityRole="button" accessibilityLabel={register?"Switch to log in":"Switch to create account"} contentStyle={styles.touch} onPress={()=>setRegister(!register)}>{register?"Already have an account?":"Create account"}</Button><Snackbar visible={!!error} onDismiss={()=>setError("")}>{error}</Snackbar></View>}
+const styles=StyleSheet.create({page:{flex:1,justifyContent:"center",gap:16,padding:24},touch:{minHeight:48}});

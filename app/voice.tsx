@@ -1,0 +1,16 @@
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
+import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { router } from "expo-router";
+import { api } from "@/api/client";
+import { useAudioRecorder } from "@/hooks/useAudioRecorder";
+import { useOnDeviceSTT } from "@/hooks/useOnDeviceSTT";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { t } from "@/theme/strings";
+
+export default function VoiceScreen(){const theme=useTheme();const audio=useAudioRecorder();const device=useOnDeviceSTT();const language=useSettingsStore(s=>s.language);const pulse=useRef(new Animated.Value(1)).current;const started=useRef(false);const [fallback,setFallback]=useState(false);const [error,setError]=useState("");
+useEffect(()=>{if(started.current)return;started.current=true;let animation:Animated.CompositeAnimation|undefined;audio.start().catch(()=>setError("Microphone permission is required."));AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{if(!reduced){animation=Animated.loop(Animated.sequence([Animated.timing(pulse,{toValue:1.5,duration:1000,useNativeDriver:true}),Animated.timing(pulse,{toValue:1,duration:1000,useNativeDriver:true})]));animation.start()}});return()=>animation?.stop()},[]);
+async function finish(){const uri=await audio.stop();if(!uri)return;try{const body=new FormData();body.append("file",{uri,name:"recording.m4a",type:"audio/m4a"} as never);body.append("language",language);const {data}=await api.post("/stt",body,{headers:{"Content-Type":"multipart/form-data"}});router.replace({pathname:"/confirm",params:{transcript:data.text}})}catch(caught:any){if(!caught.response||caught.response.status===502){setFallback(true);const locale=`${language}-${language==="en"?"US":language==="ur"?"PK":language==="hi"?"IN":"SA"}`;await device.start(locale);return}setError(caught.response?.data?.detail??"Couldn't transcribe that recording.")}}
+useEffect(()=>{if(device.transcript)router.replace({pathname:"/confirm",params:{transcript:device.transcript}})},[device.transcript]);
+return <View style={styles.overlay}><View style={[styles.sheet,{backgroundColor:theme.colors.background}]}><Animated.View style={[styles.pulse,{backgroundColor:theme.colors.primary,transform:[{scale:pulse}]}]}/><IconButton accessibilityLabel="Recording microphone" icon="microphone" mode="contained" size={48}/><Text accessibilityLiveRegion="polite" variant="titleMedium">{fallback?t(language,"repeat"):t(language,"listening")}</Text>{device.transcript&&<Text variant="bodyLarge">“{device.transcript}”</Text>}{error&&<Text accessibilityLiveRegion="assertive" style={{color:theme.colors.error}}>{error}</Text>}{!fallback&&<Button accessibilityLabel="Stop recording" mode="contained" buttonColor={theme.colors.error} icon="stop" contentStyle={styles.touch} onPress={finish}>STOP</Button>}<Button contentStyle={styles.touch} onPress={()=>router.back()}>{t(language,"cancel")}</Button></View></View>}
+const styles=StyleSheet.create({overlay:{flex:1,justifyContent:"flex-end",backgroundColor:"rgba(49,48,46,.4)"},sheet:{minHeight:"70%",borderTopLeftRadius:32,borderTopRightRadius:32,alignItems:"center",justifyContent:"center",gap:24,padding:20},pulse:{position:"absolute",width:180,height:180,borderRadius:90,opacity:.15},touch:{minHeight:48}});

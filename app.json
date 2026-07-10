@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "VoiceLedger",
+    "slug": "voiceledger",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
+    "orientation": "portrait",
+    "scheme": "voiceledger",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-asset",
+      "expo-font",
+      ["expo-av", {"microphonePermission": "Allow VoiceLedger to hear expenses you choose to record."}],
+      ["expo-speech-recognition", {"microphonePermission": "Allow VoiceLedger to recognize expenses on this device.", "speechRecognitionPermission": "Allow VoiceLedger to convert your speech into expense text."}],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "android": {
+      "package": "com.voiceledger.app",
+      "versionCode": 1,
+      "permissions": ["RECORD_AUDIO"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#fdf9f5"
+      }
+    },
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#fdf9f5"
+    }
+  }
+}

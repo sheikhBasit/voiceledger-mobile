@@ -1,0 +1,19 @@
+import { useEffect, useRef, useState } from "react";
+import { Animated, Dimensions, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FAB, IconButton, Text, useTheme } from "react-native-paper";
+import { router } from "expo-router";
+import { useAuthStore } from "@/stores/authStore";
+import { useExpenseStore } from "@/stores/expenseStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { t } from "@/theme/strings";
+
+const width=Math.min(Dimensions.get("window").width,600);
+export default function HomeScreen(){
+  const theme=useTheme();const {user,ready}=useAuthStore();const store=useExpenseStore();const language=useSettingsStore(s=>s.language);const counter=useRef(new Animated.Value(0)).current;const [displayTotal,setDisplayTotal]=useState(0);
+  useEffect(()=>{if(ready&&!user)router.replace("/auth");if(user)store.load()},[ready,user,store.month]);
+  useEffect(()=>{const id=counter.addListener(({value})=>setDisplayTotal(value));counter.setValue(0);Animated.timing(counter,{toValue:Number(store.total),duration:700,useNativeDriver:false}).start();return()=>counter.removeListener(id)},[store.total]);
+  function shift(delta:number){const [y,m]=store.month.split("-").map(Number);store.setMonth(new Date(y,m-1+delta,1).toISOString().slice(0,7))}
+  if(!ready||!user)return <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading"/></View>;
+  return <View style={[styles.page,{backgroundColor:theme.colors.background}]}><View style={styles.header}><IconButton accessibilityRole="button" accessibilityLabel="Previous month" icon="chevron-left" size={32} onPress={()=>shift(-1)}/><Text variant="titleLarge">{store.month}</Text><IconButton accessibilityRole="button" accessibilityLabel="Next month" icon="chevron-right" size={32} onPress={()=>shift(1)}/></View><View style={styles.orbit}><View style={[styles.total,{backgroundColor:theme.colors.surface}]}><Text maxFontSizeMultiplier={1.3}>{t(language,"total")}</Text><Text maxFontSizeMultiplier={1.3} variant="headlineLarge">{store.currency} {displayTotal.toLocaleString(undefined,{maximumFractionDigits:2})}</Text></View>{store.byCategory.slice(0,8).map((item,index)=>{const angle=index/Math.max(store.byCategory.length,1)*Math.PI*2-Math.PI/2;const radius=width*.31;return <Pressable key={item.category_id} accessibilityRole="button" accessibilityLabel={`${item.name}, ${item.amount} ${store.currency}`} onPress={()=>router.push({pathname:"/history",params:{categoryId:item.category_id,name:item.name}})} style={[styles.bubble,{backgroundColor:theme.colors.surfaceVariant,left:width/2-44+Math.cos(angle)*radius,top:width/2-44+Math.sin(angle)*radius}]}><Text maxFontSizeMultiplier={1.2} variant="headlineSmall">{item.emoji}</Text><Text maxFontSizeMultiplier={1.2} numberOfLines={1}>{item.name}</Text><Text maxFontSizeMultiplier={1.2}>{Number(item.amount).toLocaleString()}</Text></Pressable>})}</View><FAB accessibilityRole="button" accessibilityLabel="Record an expense by voice" icon="microphone" size="large" style={styles.fab} onPress={()=>router.push("/voice")}/><FAB accessibilityRole="button" accessibilityLabel="Enter an expense manually" icon="plus" label={t(language,"manual")} variant="secondary" style={styles.manual} onPress={()=>router.push("/manual")}/></View>
+}
+const styles=StyleSheet.create({page:{flex:1,paddingTop:16},center:{flex:1,alignItems:"center",justifyContent:"center"},header:{flexDirection:"row",alignItems:"center",justifyContent:"center"},orbit:{width,height:width,alignSelf:"center",position:"relative"},total:{position:"absolute",width:190,height:190,borderRadius:95,left:width/2-95,top:width/2-95,alignItems:"center",justifyContent:"center",zIndex:2},bubble:{position:"absolute",width:88,height:88,borderRadius:44,alignItems:"center",justifyContent:"center",padding:4},fab:{position:"absolute",right:20,bottom:90},manual:{position:"absolute",left:20,bottom:96}});

@@ -1,0 +1,9 @@
+import { useState } from "react";
+import { StyleSheet,View } from "react-native";
+import { Audio } from "expo-av";
+import * as SecureStore from "expo-secure-store";
+import { router } from "expo-router";
+import { Button,Icon,Text,useTheme } from "react-native-paper";
+
+export default function Onboarding(){const theme=useTheme();const [message,setMessage]=useState("");async function finish(request:boolean){if(request){const result=await Audio.requestPermissionsAsync();if(!result.granted){setMessage("Microphone access was not granted. You can enable it later in system settings.");return}}await SecureStore.setItemAsync("onboarding_complete","true");router.replace("/")}return <View style={[styles.page,{backgroundColor:theme.colors.background}]}><View style={[styles.hero,{backgroundColor:theme.colors.surfaceVariant}]}><Icon source="microphone" size={96} color={theme.colors.primary} {...({accessibilityElementsHidden:true,importantForAccessibility:"no-hide-descendants"} as any)}/></View><Text variant="headlineMedium" style={styles.center}>Ready to speak your expenses?</Text><Text variant="bodyLarge" style={styles.center}>VoiceLedger uses your microphone only when you record, to transcribe and categorize your expenses.</Text>{message&&<Text accessibilityLiveRegion="polite" style={[styles.center,{color:theme.colors.error}]}>{message}</Text>}<Button contentStyle={styles.touch} mode="contained" icon="microphone" onPress={()=>finish(true)}>Allow microphone</Button><Button contentStyle={styles.touch} onPress={()=>finish(false)}>Maybe later</Button></View>}
+const styles=StyleSheet.create({page:{flex:1,justifyContent:"center",padding:24,gap:20},hero:{width:280,height:280,borderRadius:40,alignSelf:"center",alignItems:"center",justifyContent:"center"},center:{textAlign:"center"},touch:{minHeight:56}});
