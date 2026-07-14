@@ -1,16 +1,18 @@
+import { useState } from "react";
 import { Alert,ScrollView,StyleSheet } from "react-native";
 import { Button,Card,ProgressBar,SegmentedButtons,Text,useTheme } from "react-native-paper";
 import { router } from "expo-router";
 import { api } from "@/api/client";
 import { useAuthStore } from "@/stores/authStore";
-import { Language,ThemeMode,useSettingsStore } from "@/stores/settingsStore";
+import { Language,SttLanguage,ThemeMode,useSettingsStore } from "@/stores/settingsStore";
 import { t } from "@/theme/strings";
 
 export default function Profile(){
-  const palette=useTheme();const user=useAuthStore(s=>s.user);const logout=useAuthStore(s=>s.logout);const refresh=useAuthStore(s=>s.refresh);const {language,theme,setLanguage,setTheme}=useSettingsStore();if(!user)return null;
+  const palette=useTheme();const user=useAuthStore(s=>s.user);const logout=useAuthStore(s=>s.logout);const refresh=useAuthStore(s=>s.refresh);const {language,theme,sttLanguage,setLanguage,setTheme,setSttLanguage}=useSettingsStore();const [deleting,setDeleting]=useState(false);const [loggingOut,setLoggingOut]=useState(false);if(!user)return null;
   async function update(values:Record<string,string>){await api.patch("/me",values);await refresh()}
   const segHitSlop={top:6,bottom:6};
-  function confirmDeletion(){Alert.alert("Delete account?","This permanently deletes your server-stored expenses, custom categories, and account.",[{text:"Cancel",style:"cancel"},{text:"Delete",style:"destructive",onPress:async()=>{await api.delete("/me");await logout();router.replace("/auth")}}])}
+  function confirmDeletion(){Alert.alert("Delete account?","This permanently deletes your server-stored expenses, custom categories, and account.",[{text:"Cancel",style:"cancel"},{text:"Delete",style:"destructive",onPress:async()=>{setDeleting(true);try{await api.delete("/me");await logout();router.replace("/auth")}finally{setDeleting(false)}}}])}
+  async function signOut(){setLoggingOut(true);try{await logout();router.replace("/auth")}finally{setLoggingOut(false)}}
   return (
     <ScrollView contentContainerStyle={[styles.page,{backgroundColor:palette.colors.background}]}>
       <Text variant="headlineMedium">{t(language,"settings")}</Text>
@@ -49,6 +51,20 @@ export default function Profile(){
           {value:"ar",label:"عر",accessibilityLabel:"Arabic"}
         ].map(b=>({...b,hitSlop:segHitSlop}))}
       />
+      <Text variant="labelLarge">{t(language,"voiceLanguage").toUpperCase()}</Text>
+      <SegmentedButtons
+        // @ts-expect-error accessibilityLabel is a valid View a11y prop at runtime but missing from Paper's SegmentedButtons types
+        accessibilityLabel="Select voice transcription language"
+        value={sttLanguage}
+        onValueChange={value=>setSttLanguage(value as SttLanguage)}
+        buttons={[
+          {value:"auto",label:t(language,"auto"),accessibilityLabel:"Auto-detect"},
+          {value:"en",label:"EN",accessibilityLabel:"English"},
+          {value:"ur",label:"اردو",accessibilityLabel:"Urdu"},
+          {value:"hi",label:"हिं",accessibilityLabel:"Hindi"},
+          {value:"ar",label:"عر",accessibilityLabel:"Arabic"}
+        ].map(b=>({...b,hitSlop:segHitSlop}))}
+      />
       <Text variant="labelLarge">{t(language,"theme").toUpperCase()}</Text>
       <SegmentedButtons
         // @ts-expect-error accessibilityLabel is a valid View a11y prop at runtime but missing from Paper's SegmentedButtons types
@@ -61,23 +77,13 @@ export default function Profile(){
           {value:"system",label:"System",accessibilityLabel:"System Theme"}
         ].map(b=>({...b,hitSlop:segHitSlop}))}
       />
-      <Text variant="labelLarge">{t(language,"currency").toUpperCase()}</Text>
-      <SegmentedButtons
-        // @ts-expect-error accessibilityLabel is a valid View a11y prop at runtime but missing from Paper's SegmentedButtons types
-        accessibilityLabel="Select Currency"
-        value={user.currency}
-        onValueChange={value=>update({currency:value})}
-        buttons={[
-          {value:"PKR",label:"PKR",accessibilityLabel:"Pakistani Rupee"},
-          {value:"USD",label:"USD",accessibilityLabel:"US Dollar"},
-          {value:"INR",label:"INR",accessibilityLabel:"Indian Rupee"}
-        ].map(b=>({...b,hitSlop:segHitSlop}))}
-      />
       <Button
         accessibilityRole="button"
         accessibilityLabel="Delete account"
         contentStyle={styles.touch}
         textColor={palette.colors.error}
+        loading={deleting}
+        disabled={deleting||loggingOut}
         onPress={confirmDeletion}
       >
         Delete account
@@ -88,7 +94,9 @@ export default function Profile(){
         contentStyle={styles.touch}
         textColor={palette.colors.error}
         icon="logout"
-        onPress={async()=>{await logout();router.replace("/auth")}}
+        loading={loggingOut}
+        disabled={deleting||loggingOut}
+        onPress={signOut}
       >
         {t(language,"logout")}
       </Button>

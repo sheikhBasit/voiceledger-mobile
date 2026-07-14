@@ -13,7 +13,8 @@
       "expo-font",
       ["expo-av", {"microphonePermission": "Allow VoiceLedger to hear expenses you choose to record."}],
       ["expo-speech-recognition", {"microphonePermission": "Allow VoiceLedger to recognize expenses on this device.", "speechRecognitionPermission": "Allow VoiceLedger to convert your speech into expense text."}],
-      "expo-secure-store"
+      "expo-secure-store",
+      "react-native-iap"
     ],
     "experiments": {
       "typedRoutes": true

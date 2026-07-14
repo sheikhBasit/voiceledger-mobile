@@ -3,11 +3,18 @@ import { useState } from "react";
 
 export function useOnDeviceSTT() {
   const [transcript, setTranscript] = useState("");
-  useSpeechRecognitionEvent("result", (event) => setTranscript(event.results[0]?.transcript ?? ""));
+  const [finalTranscript, setFinalTranscript] = useState("");
+  useSpeechRecognitionEvent("result", (event) => {
+    const text = event.results[0]?.transcript ?? "";
+    setTranscript(text);
+    if (event.isFinal) setFinalTranscript(text);
+  });
   async function start(language = "en-US") {
     const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!permission.granted) throw new Error("Speech permission denied");
+    setTranscript("");
+    setFinalTranscript("");
     ExpoSpeechRecognitionModule.start({ lang: language, interimResults: true, continuous: false });
   }
-  return { transcript, start, stop: () => ExpoSpeechRecognitionModule.stop() };
+  return { transcript, finalTranscript, start, stop: () => ExpoSpeechRecognitionModule.stop() };
 }

@@ -4,7 +4,8 @@ import { useState } from "react";
 export function useAudioRecorder() {
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   async function start() {
-    await Audio.requestPermissionsAsync();
+    const permission = await Audio.requestPermissionsAsync();
+    if (!permission.granted) throw new Error("Microphone permission is required.");
     await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
     const result = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
     setRecording(result.recording);

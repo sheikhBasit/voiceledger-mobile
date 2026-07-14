@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Card, Chip, Dialog, FAB, Portal, Switch, Text, TextInput, useTheme } from "react-native-paper";
-import { api } from "@/api/client";
+import { ActivityIndicator, Button, Card, Chip, Dialog, FAB, Portal, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { api, apiErrorMessage } from "@/api/client";
 import { useAuthStore } from "@/stores/authStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { t } from "@/theme/strings";
@@ -14,16 +14,19 @@ export default function CategoriesScreen() {
   const user = useAuthStore(s => s.user);
   const language = useSettingsStore(s => s.language);
   const [items, setItems] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [target, setTarget] = useState<Category | null>(null);
   const [mode, setMode] = useState<DialogMode>(null);
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("📁");
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const load = () => api.get("/categories", { params: { include_inactive: true } }).then(({ data }) => setItems(data));
 
   useEffect(() => {
-    load();
+    load().finally(() => setLoading(false));
   }, []);
 
   function requirePro(action: () => void) {
@@ -35,6 +38,7 @@ export default function CategoriesScreen() {
   }
 
   async function submit() {
+    setSubmitting(true);
     try {
       if (mode === "detail" && target) {
         await api.post(`/categories/${target.id}/details`, { name });
@@ -50,16 +54,23 @@ export default function CategoriesScreen() {
       setTarget(null);
       setName("");
       if (error.response?.status === 403) {
-        Alert.alert(t(language, "premiumRequired"), error.response?.data?.detail || "Premium required.");
+        Alert.alert(t(language, "premiumRequired"), apiErrorMessage(error, "Premium required."));
       } else {
         Alert.alert("Error", "Failed to add category or detail.");
       }
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function toggle(item: Category) {
-    await api.patch(`/categories/${item.id}`, { is_active: !item.is_active });
-    await load();
+    setTogglingId(item.id);
+    try {
+      await api.patch(`/categories/${item.id}`, { is_active: !item.is_active });
+      await load();
+    } finally {
+      setTogglingId(null);
+    }
   }
 
   return (
@@ -67,6 +78,7 @@ export default function CategoriesScreen() {
       <ScrollView contentContainerStyle={[styles.page, { backgroundColor: theme.colors.background }]}>
         <Text variant="headlineMedium">Category Management</Text>
         <Text>Toggle visibility or organize the labels your voice assistant recognizes.</Text>
+        {loading && <ActivityIndicator accessibilityLabel="Loading categories" />}
         {items.map(item => (
           <Card
             key={item.id}
@@ -80,7 +92,7 @@ export default function CategoriesScreen() {
             <Card.Title
               title={`${item.emoji}  ${item.name}`}
               subtitle={`${item.details.length} details`}
-              right={() => <Switch value={item.is_active} onValueChange={() => toggle(item)} accessibilityLabel={`${item.is_active ? "Hide" : "Show"} ${item.name}`} />}
+              right={() => togglingId === item.id ? <ActivityIndicator accessibilityLabel="Updating" style={styles.toggleLoader} /> : <Switch value={item.is_active} onValueChange={() => toggle(item)} accessibilityLabel={`${item.is_active ? "Hide" : "Show"} ${item.name}`} />}
             />
             {expanded === item.id && (
               <Card.Content>
@@ -106,8 +118,8 @@ export default function CategoriesScreen() {
             <TextInput accessibilityLabel="Name" label="Name" value={name} onChangeText={setName} />
           </Dialog.Content>
           <Dialog.Actions>
-            <Button contentStyle={styles.touch} onPress={() => setMode(null)}>Cancel</Button>
-            <Button contentStyle={styles.touch} disabled={!name.trim()} onPress={submit}>Add</Button>
+            <Button contentStyle={styles.touch} disabled={submitting} onPress={() => setMode(null)}>Cancel</Button>
+            <Button contentStyle={styles.touch} loading={submitting} disabled={submitting || !name.trim()} onPress={submit}>Add</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -123,5 +135,6 @@ const styles = StyleSheet.create({
   chipHitSlop: { top: 8, bottom: 8 },
   fab: { position: "absolute", right: 20, bottom: 80 },
   dialog: { gap: 12 },
-  touch: { minHeight: 48 }
+  touch: { minHeight: 48 },
+  toggleLoader: { marginRight: 8 }
 });

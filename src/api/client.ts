@@ -9,3 +9,10 @@ export function setAccessToken(token: string | null) {
 export function setDeviceId(deviceId: string) {
   api.defaults.headers.common["X-Device-Id"] = deviceId;
 }
+
+export function apiErrorMessage(caught: any, fallback: string): string {
+  const detail = caught?.response?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail.length) return detail.map((item: any) => item?.msg ?? String(item)).join(" ");
+  return fallback;
+}
